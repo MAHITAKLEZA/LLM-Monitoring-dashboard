@@ -202,7 +202,7 @@ const ROWS = [
   ["Input price", price("priceIn"), m => m.priceIn, Math.min],
   ["Output price", price("priceOut"), m => m.priceOut, Math.min],
   ["Accepts", m => esc(m.inputs.join(", "))],
-  ["RAM needed", m => m.hf ? ramText(m) : "0 GB extra (online)"],
+  ["RAM needed", m => m.hf ? ramText(m) : "Runs online"],
   ["Reasoning", yesNo("reasoning")],
   ["Tool calling", yesNo("tools")],
   ["Structured output", yesNo("structured")],
@@ -419,7 +419,6 @@ function versionTable(all, name) {
       ${free ? row("Price", () => "Free") : ""}
       ${free ? "" : row("Input $/1M", m => price(m.priceIn))}
       ${free ? "" : row("Output $/1M", m => price(m.priceOut))}
-      ${free ? "" : row("RAM needed", () => '<b>0 GB extra</b><small class="muted">Runs on the company\'s servers</small>')}
       ${free ? row("RAM needed", m => {
         const known = ramGB(m) && ramGB(m) !== Infinity;
         return known ? `<b>${ramText(m)}</b><small class="muted">Recommended computer RAM</small>` : ramText(m);
