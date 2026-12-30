@@ -348,18 +348,21 @@ function mainVersions(all, name) {
 // Same model line across generations: "Qwen3.6-27B" follows "Qwen3.5-27B".
 const officialLine = id => id.replace(/^(\D+?)\d+(\.\d+)?/, "$1#");
 
+function billions(x) {
+  const found = x.size?.match(/^E?(\d+(?:\.\d+)?)([MBT])$/i);
+  return found ? found[1] * { M: 0.001, B: 1, T: 1000 }[found[2].toUpperCase()] : 0;
+}
+// Real 4-bit (Q4_K_M) file sizes in GB, measured on Hugging Face (unsloth and bartowski copies), 30 Dec 2026.
+// Versions not listed here get a rough estimate (0.6 GB per billion parameters), marked as such.
+const FILE_GB = {
+  "qwen4-35b-a3b": 35, "qwen3.8-27b": 17, "qwen3.6-27b": 17, "qwen3.5-9b": 6,
+  "gemma-4-12b": 7, "gemma-3-27b": 17, "gemma-2-27b": 17,
+  "nemotron-3.5-lightning-30b-a3b": 25, "nemotron-3-nano-30b-a3b": 25, "nemotron-nano-12b-v2": 8
+};
+const memoryGB = m => FILE_GB[m.id.toLowerCase()] ?? Math.ceil(billions(m) * 0.6);
+
 function officialHighlights(m, all) {
-  const billions = x => {
-    const found = x.size?.match(/^E?(\d+(?:\.\d+)?)([MBT])$/i);
-    return found ? found[1] * { M: 0.001, B: 1, T: 1000 }[found[2].toUpperCase()] : 0;
-  };
   const list = [], size = billions(m), sizes = all.map(billions).filter(v => v > 0);
-  // Rough memory need when run compressed (4-bit): about 0.6 GB per billion parameters.
-  if (size) {
-    const gb = Math.ceil(size * 0.6);
-    const machine = gb <= 4 ? "a basic laptop" : gb <= 12 ? "a normal laptop" : gb <= 32 ? "a powerful PC" : "a server";
-    list.push("Needs " + machine + " (about " + gb.toLocaleString("en-GB") + " GB memory)");
-  }
   const active = m.id.match(/-A(\d+(?:\.\d+)?)B/i)?.[1];
   if (active && size) list.push("Faster for its size: uses " + active + "B of " + m.size.replace(/^E/i, "") + " at a time");
   const differ = new Set(sizes).size > 1; // no size contest when all match
@@ -409,6 +412,15 @@ function versionTable(all, name) {
       ${free ? row("Price", () => "Free") : ""}
       ${free ? "" : row("Input $/1M", m => price(m.priceIn))}
       ${free ? "" : row("Output $/1M", m => price(m.priceOut))}
+      ${free ? row("Download size", (m, i) => {
+        const gb = memoryGB(m), before = all[i + 1], old = before ? memoryGB(before) : 0;
+        if (!gb) return "See official page";
+        const change = !old ? "" : gb === old ? `Same as ${esc(label(before))}`
+          : `${Math.abs(gb - old).toLocaleString("en-GB")} GB ${gb > old ? "more" : "less"} than ${esc(label(before))}`;
+        const size = gb.toLocaleString("en-GB") + " GB";
+        return `<b>${FILE_GB[m.id.toLowerCase()] ? size : "about " + size + " (estimate)"}</b><small class="muted">${change}</small>`;
+      }) : ""}
+      ${free ? "" : row("Memory on your PC", () => '<b>0 GB</b><small class="muted">Runs on the company\'s servers</small>')}
       ${row("Context", m => m.context ? tokensText(m.context) : m.hf ? "See official page" : "Not listed")}
       ${row("Accepts", m => esc(m.inputs.join(", ")))}
     </tbody>
