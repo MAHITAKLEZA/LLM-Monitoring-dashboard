@@ -202,6 +202,7 @@ const ROWS = [
   ["Input price", price("priceIn"), m => m.priceIn, Math.min],
   ["Output price", price("priceOut"), m => m.priceOut, Math.min],
   ["Accepts", m => esc(m.inputs.join(", "))],
+  ["RAM needed", m => m.hf ? ramText(m) : "0 GB extra (online)"],
   ["Reasoning", yesNo("reasoning")],
   ["Tool calling", yesNo("tools")],
   ["Structured output", yesNo("structured")],
@@ -360,6 +361,10 @@ const FILE_GB = {
   "nemotron-3.5-lightning-30b-a3b": 25, "nemotron-3-nano-30b-a3b": 25, "nemotron-nano-12b-v2": 8
 };
 const memoryGB = m => FILE_GB[m.id.toLowerCase()] ?? Math.ceil(billions(m) * 0.6);
+// A computer size that holds the model and leaves about 6 GB for the system and the conversation.
+// 0 when the model's size is unknown, Infinity when it needs server hardware.
+const ramGB = m => memoryGB(m) ? [8, 16, 32, 64, 128, 256, 512].find(size => size >= memoryGB(m) + 6) ?? Infinity : 0;
+const ramText = m => ramGB(m) === Infinity ? "Server hardware" : ramGB(m) ? ramGB(m) + " GB" : "See official page";
 
 function officialHighlights(m, all) {
   const list = [], size = billions(m), sizes = all.map(billions).filter(v => v > 0);
@@ -390,6 +395,8 @@ function versionTable(all, name) {
     const before = all[i + 1];
     if (!before) return '<span class="muted">No earlier version</span>';
     const { better, worse } = tradeoffs(m, before);
+    if (free && ramGB(m) && ramGB(before) && ramGB(m) !== ramGB(before))
+      (ramGB(m) < ramGB(before) ? better : worse).push(`RAM: ${ramText(before)} → ${ramText(m)}`);
     const points = (items, mark, kind) => items.map(t => `<li class="${kind}"><span aria-hidden="true">${mark}</span> ${esc(t)}</li>`).join("");
     return `<small class="muted">vs ${esc(label(before))}</small>${better.length || worse.length
       ? `<ul class="points">${points(better, "✓", "good")}${points(worse, "✕", "bad")}</ul>`
@@ -412,15 +419,11 @@ function versionTable(all, name) {
       ${free ? row("Price", () => "Free") : ""}
       ${free ? "" : row("Input $/1M", m => price(m.priceIn))}
       ${free ? "" : row("Output $/1M", m => price(m.priceOut))}
-      ${free ? row("Download size", (m, i) => {
-        const gb = memoryGB(m), before = all[i + 1], old = before ? memoryGB(before) : 0;
-        if (!gb) return "See official page";
-        const change = !old ? "" : gb === old ? `Same as ${esc(label(before))}`
-          : `${Math.abs(gb - old).toLocaleString("en-GB")} GB ${gb > old ? "more" : "less"} than ${esc(label(before))}`;
-        const size = gb.toLocaleString("en-GB") + " GB";
-        return `<b>${FILE_GB[m.id.toLowerCase()] ? size : "about " + size + " (estimate)"}</b><small class="muted">${change}</small>`;
+      ${free ? "" : row("RAM needed", () => '<b>0 GB extra</b><small class="muted">Runs on the company\'s servers</small>')}
+      ${free ? row("RAM needed", m => {
+        const known = ramGB(m) && ramGB(m) !== Infinity;
+        return known ? `<b>${ramText(m)}</b><small class="muted">Recommended computer RAM</small>` : ramText(m);
       }) : ""}
-      ${free ? "" : row("Memory on your PC", () => '<b>0 GB</b><small class="muted">Runs on the company\'s servers</small>')}
       ${row("Context", m => m.context ? tokensText(m.context) : m.hf ? "See official page" : "Not listed")}
       ${row("Accepts", m => esc(m.inputs.join(", ")))}
     </tbody>

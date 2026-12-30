@@ -35,7 +35,6 @@ function renderKpis(d) {
 }
 
 function renderTable(d) {
-  const opt = (v, unit) => v == null ? "—" : v + unit;
   $("models").innerHTML = d.models.map((m, i) => `
     <tr data-model="${esc(m.name)}">
       <td>${i + 1}</td>
@@ -44,13 +43,6 @@ function renderTable(d) {
       <td>${esc(m.params)}</td>
       <td><span class="badge ${m.type === "local" ? "local" : "cloud"}">${m.type === "local" ? icon("monitor") + "Local" : icon("cloud") + "Cloud (API)"}</span></td>
       <td><span class="badge ${m.running ? "running" : "stopped"}"><span class="dot"></span>${m.running ? "Running" : "Stopped"}</span></td>
-      <td>${esc(opt(m.uptime, ""))}</td>
-      <td>${opt(m.cpu, "%")}</td>
-      <td>${opt(m.ram, " GB")}</td>
-      <td>${opt(m.vram, " GB")}</td>
-      <td>${num(m.requests)}</td>
-      <td>${m.tokens.toFixed(1)} M</td>
-      <td>${esc(m.last)}</td>
     </tr>`).join("");
 }
 
