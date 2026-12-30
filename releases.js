@@ -111,7 +111,7 @@ async function addOfficial(families) {
       const list = officialModels(family, await response.json(), retired);
       if (!list.length) throw new Error("empty list");
       const full = await complete(list, catalogue);
-      families[family] = family === "Qwen" ? [...full, ...onlineOnly(full, catalogue)].sort((a, b) => b.created - a.created) : full;
+      families[family] = full;
     } catch {
       const last = feed?.families[family];
       if (last?.[0]?.hf) families[family] = last;
@@ -318,9 +318,9 @@ function against(model, other) {
 // Families run locally show downloadable (open-weight) versions only, never API-only cloud ones.
 const LOCAL_FAMILIES = ["Qwen", "Gemma", "Nemotron"];
 // Official lists are already filtered, so only deprecated entries are dropped from them.
-const listedVersions = (all, name) => all.filter(m => (m.hf || (!SPECIALISED.test(m.id) && (name === "Gemini" || !/flash/i.test(m.id)))) &&
+const listedVersions = (all, name) => all.filter(m => !m.onlineOnly && (m.hf || (!SPECIALISED.test(m.id) && (name === "Gemini" || !/flash/i.test(m.id)))) &&
   (!m.deprecated || /^gemini-2\.5-(pro|flash)$/.test(m.id)) && // 2.5 is shown, labelled Deprecated
-  (m.openWeight || m.onlineOnly || !LOCAL_FAMILIES.includes(name)));
+  (m.openWeight || !LOCAL_FAMILIES.includes(name)));
 
 const versionNumber = m => m.id.match(/(?:qwen|gemma|nemotron)-?(\d+(\.\d+)?)/i)?.[1] || m.id.match(/nemotron.*-v(\d+)$/i)?.[1] ||
   m.id.match(/^(?:claude-[a-z]+|gpt|gemini)-(\d+(?:[.-]\d(?!\d))?)/i)?.[1].replace("-", ".");
@@ -343,14 +343,6 @@ function mainVersions(all, name) {
   return list.filter(m => versionNumber(m) &&
     list.filter(o => versionNumber(o) === versionNumber(m)).sort((x, y) => distance(x) - distance(y))[0] === m)
     .sort((x, y) => versionNumber(y) - versionNumber(x));
-}
-
-// A version with no download (such as 3.7) still gets a column, from its online Max model.
-function onlineOnly(official, catalogue) {
-  const have = official.map(versionNumber).filter(Boolean).map(Number);
-  return catalogue.filter(m => /^qwen\d+\.\d+-max$/i.test(m.id) && !m.deprecated &&
-    Number(versionNumber(m)) > Math.min(...have) && !have.includes(Number(versionNumber(m))))
-    .map(m => ({ ...m, onlineOnly: true }));
 }
 
 // Same model line across generations: "Qwen3.6-27B" follows "Qwen3.5-27B".
@@ -401,7 +393,7 @@ function versionTable(all, name) {
       : "Same listed specs"}`;
   };
   const label = m => versionLabel(name, m);
-  const highlights = m => (m.onlineOnly ? ["Online only, cannot be downloaded"] : m.hf ? officialHighlights(m, all) : standouts(m, all)).map(t => `<li>★ ${esc(t)}</li>`).join("");
+  const highlights = m => (m.hf ? officialHighlights(m, all) : standouts(m, all)).map(t => `<li>★ ${esc(t)}</li>`).join("");
   const price = value => value > 0 ? money(value) : '<span class="muted">Not listed</span>';
   const free = LOCAL_FAMILIES.includes(name);
   const head = all.map(m => `<th scope="col"${m.id === latest.id ? ' class="latest"' : ""}>${esc(label(m))}
